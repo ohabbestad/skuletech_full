@@ -11,6 +11,8 @@ const button = (action, text, attributes = '', css = '') => `<button type="butto
 const field = (name, label, value = '', type = 'text', extra = '') => `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
 const textarea = (name, label, value = '', extra = '') => `<label><span id="label-${name}">${label}</span><textarea name="${name}" aria-labelledby="label-${name}" ${extra}>${esc(value)}</textarea></label>`;
 const badge = (text, style = '') => `<span class="badge ${style}">${esc(text)}</span>`;
+const shiftTimes = { early: '11.00–11.30', late: '11.25–11.45' };
+const calendarButton = day => button('edit-calendar', 'Opne/steng kantina', `data-date="${day.id}" aria-label="Opne/steng kantina ${esc(displayDate(day.id, { year: 'numeric' }))}"`);
 const taskDays = row => row.weekdays || (row.weekday ? [row.weekday] : [1, 2, 3, 4, 5]);
 const app = {
   data: null, date: null, tab: 'today', query: '', edit: null, pending: null,
@@ -76,11 +78,11 @@ const app = {
       // A dialog may have opened while the request was in flight.
       if (this.edit || this.pending || this.busy) return;
       const active = document.activeElement;
-      const focus = active?.dataset.action ? { action: active.dataset.action, key: active.dataset.key, name: active.dataset.name } : null;
+      const focus = active?.dataset.action ? { action: active.dataset.action, date: active.dataset.date, key: active.dataset.key, name: active.dataset.name } : null;
       const isInput = ['INPUT', 'SELECT', 'TEXTAREA'].includes(active?.tagName);
       if (!isInput) {
         this.accept(data); this.render();
-        if (focus) [...root.querySelectorAll('[data-action]')].find(el => el.dataset.action === focus.action && el.dataset.key === focus.key && el.dataset.name === focus.name)?.focus({ preventScroll: true });
+        if (focus) [...root.querySelectorAll('[data-action]')].find(el => el.dataset.action === focus.action && el.dataset.date === focus.date && el.dataset.key === focus.key && el.dataset.name === focus.name)?.focus({ preventScroll: true });
       }
       this.status('Oppdatert');
     } catch (error) { if (this.authenticated) this.status('Frakopla – prøver igjen'); }
@@ -98,13 +100,13 @@ const app = {
   },
   render() {
     if (!this.authenticated) return;
-    root.innerHTML = `<header class="topbar"><div class="topbar-inner"><div class="brand"><span class="brand-mark" aria-hidden="true">K</span><div><strong>KantineVeke</strong><small>${roleLabel} · Arbeidslivsfag</small></div></div><div class="row"><span id="sync-status" class="status" role="status">Oppdatert</span>${button('refresh', 'Oppdater', '', 'quiet')}${button('logout', 'Logg ut', '', 'quiet')}</div></div></header><div class="shell"><aside class="sidebar"><nav class="navigation" aria-label="Hovudmeny">${[['today', 'Dagens drift'], ...(manager ? [['plan', teacher ? 'Planlegging' : 'Planoversikt']] : []), ...(teacher ? [['setup', 'Oppsett']] : [])].map(([id, label], i) => button('tab', `<span class="nav-number" aria-hidden="true">0${i + 1}</span>${label}`, `data-tab="${id}" ${this.tab === id ? 'aria-current="page"' : ''}`)).join('')}</nav><div class="sidebar-note">Begge vakter<br><strong>11.00–12.00</strong><br>Planlegg saman.<br>Gjer éi oppgåve om gongen.</div></aside><main id="main" class="main" tabindex="-1"><div id="notice" class="notice" role="alert"></div>${this.tab === 'today' ? this.todayView() : this.tab === 'plan' ? this.planView() : this.setupView()}</main></div>`;
+    root.innerHTML = `<header class="topbar"><div class="topbar-inner"><div class="brand"><span class="brand-mark" aria-hidden="true">K</span><div><strong>KantineVeke</strong><small>${roleLabel} · Arbeidslivsfag</small></div></div><div class="row"><span id="sync-status" class="status" role="status">Oppdatert</span>${button('refresh', 'Oppdater', '', 'quiet')}${button('logout', 'Logg ut', '', 'quiet')}</div></div></header><div class="shell"><aside class="sidebar"><nav class="navigation" aria-label="Hovudmeny">${[['today', 'Dagens drift'], ...(manager ? [['plan', teacher ? 'Planlegging' : 'Planoversikt']] : []), ...(teacher ? [['setup', 'Oppsett']] : [])].map(([id, label], i) => button('tab', `<span class="nav-number" aria-hidden="true">0${i + 1}</span>${label}`, `data-tab="${id}" ${this.tab === id ? 'aria-current="page"' : ''}`)).join('')}</nav><div class="sidebar-note">Tidlegvakt<br><strong>${shiftTimes.early}</strong><br>Seinvakt<br><strong>${shiftTimes.late}</strong></div></aside><main id="main" class="main" tabindex="-1"><div id="notice" class="notice" role="alert"></div>${this.tab === 'today' ? this.todayView() : this.tab === 'plan' ? this.planView() : this.setupView()}</main></div>`;
     if (this.tab === 'plan') this.renderPlanWeeks();
     this.updateTimeGate();
   },
   todayView() {
     const day = this.day();
-    const heading = `<div class="page-heading"><div><p class="eyebrow">${esc(displayDate(this.date, { weekday: 'long', year: 'numeric' }))}</p><h1>${role === 'tilsett' ? 'Klart for ein god arbeidsdag' : 'Dagens drift'}</h1><p>${role === 'tilsett' ? 'Finn vakta di, og kryss av etter kvart som de blir ferdige.' : 'Menneska, maten og oppgåvene – samla på éin stad.'}</p></div>${day ? badge(day.status === 'open' ? 'Open kantine' : 'Stengd kantine', day.status === 'closed' ? 'closed' : '') : ''}</div><div class="toolbar">${field('selected-date', 'Arbeidsdag', this.date, 'date', 'id="selected-date"')}${button('today', 'I dag')}${teacher && day ? button('edit-calendar', 'Endre arbeidsdag') : ''}</div>`;
+    const heading = `<div class="page-heading"><div><p class="eyebrow">${esc(displayDate(this.date, { weekday: 'long', year: 'numeric' }))}</p><h1>${role === 'tilsett' ? 'Klart for ein god arbeidsdag' : 'Dagens drift'}</h1><p>${role === 'tilsett' ? 'Finn vakta di, og kryss av etter kvart som de blir ferdige.' : 'Menneska, maten og oppgåvene – samla på éin stad.'}</p></div>${day ? badge(day.status === 'open' ? 'Open kantine' : 'Stengd kantine', day.status === 'closed' ? 'closed' : '') : ''}</div><div class="toolbar">${field('selected-date', 'Arbeidsdag', this.date, 'date', 'id="selected-date"')}${button('today', 'I dag')}${teacher && day ? calendarButton(day) : ''}</div>`;
     if (!day) {
       const next = this.data.kalender.find(d => d.id > this.date && d.status === 'open');
       return `${heading}<div class="card empty"><h2>Ingen plan for denne dagen</h2><p class="muted">Vel ein annan dato${teacher ? ', eller opprett ei veke under Planlegging' : ''}.</p>${next ? button('date', `Neste arbeidsdag · ${esc(displayDate(next.id))}`, `data-date="${next.id}"`, 'primary') : ''}</div>`;
@@ -126,7 +128,7 @@ const app = {
   tasksView(day) {
     const total = day.taskRows.length;
     const done = day.taskRows.filter(t => t.done).length;
-    return `<section class="card"><div class="card-head"><div><p class="eyebrow">Steg for steg</p><h2>Sjekklister</h2></div>${teacher ? button('edit-tasks', 'Tilpass dagen') : ''}</div><div class="row spread"><small>${done} av ${total} ferdige</small>${badge(day.tasksCustom ? 'Tilpassa denne dagen' : 'Faste rutinar')}</div><progress class="progress" value="${done}" max="${Math.max(total, 1)}" aria-label="Utførte oppgåver"></progress>${role === 'tilsett' ? '<p id="time-gate" class="muted"></p>' : ''}${Object.entries(SHIFTS).map(([shift, label]) => `<h3 class="subheading">${label} <small>11.00–12.00</small></h3>${day.taskRows.filter(t => t.shift === shift).map(t => `<label class="check-row ${t.done ? 'done' : ''}"><input type="checkbox" data-action="check" data-key="${esc(t.id)}" ${t.done ? 'checked' : ''} ${canCheck(day, role, this.now()) ? '' : 'disabled'}><span>${esc(t.label)}</span></label>`).join('') || '<p class="muted">Ingen oppgåver for denne vakta.</p>'}`).join('')}${teacher && day.tasksCustom ? `<div class="staff-footer">${button('reset-tasks', 'Bruk faste rutinar igjen', '', 'quiet')}</div>` : ''}</section>`;
+    return `<section class="card"><div class="card-head"><div><p class="eyebrow">Steg for steg</p><h2>Sjekklister</h2></div>${teacher ? button('edit-tasks', 'Tilpass dagen') : ''}</div><div class="row spread"><small>${done} av ${total} ferdige</small>${badge(day.tasksCustom ? 'Tilpassa denne dagen' : 'Faste rutinar')}</div><progress class="progress" value="${done}" max="${Math.max(total, 1)}" aria-label="Utførte oppgåver"></progress>${role === 'tilsett' ? '<p id="time-gate" class="muted"></p>' : ''}${Object.entries(SHIFTS).map(([shift, label]) => `<h3 class="subheading">${label} <small>${shiftTimes[shift]}</small></h3>${day.taskRows.filter(t => t.shift === shift).map(t => `<label class="check-row ${t.done ? 'done' : ''}"><input type="checkbox" data-action="check" data-key="${esc(t.id)}" ${t.done ? 'checked' : ''} ${canCheck(day, role, this.now()) ? '' : 'disabled'}><span>${esc(t.label)}</span></label>`).join('') || '<p class="muted">Ingen oppgåver for denne vakta.</p>'}`).join('')}${teacher && day.tasksCustom ? `<div class="staff-footer">${button('reset-tasks', 'Bruk faste rutinar igjen', '', 'quiet')}</div>` : ''}</section>`;
   },
   staffView(day) {
     const attendance = this.data.attendance[day.id] || {};
@@ -134,7 +136,7 @@ const app = {
       const present = attendance[name] !== false;
       return `<div class="staff-person ${present ? '' : 'absent'} ${substitute ? 'substitute' : ''}"><span>${esc(name)}${substitute ? '<small> · Vikar</small>' : ''}</span><div class="row">${manager ? button('attendance', present ? 'Til stades' : 'Fråvær', `data-name="${esc(name)}" data-present="${present}" aria-label="${present ? 'Registrer fråvær for' : 'Marker til stades:'} ${esc(name)}"`) : badge(present ? 'Til stades' : 'Fråvær', present ? '' : 'absent')}${substitute && manager ? button('remove-sub', 'Fjern', `data-name="${esc(name)}" data-shift="${shift}" aria-label="Fjern vikar ${esc(name)}"`, 'quiet') : ''}</div></div>`;
     };
-    return `<section class="card"><div class="card-head"><div><p class="eyebrow">På jobb saman</p><h2>Bemanning</h2></div>${teacher ? button('edit-staff', 'Endre bemanning') : ''}</div>${badge(day.staffingCustom ? 'Tilpassa denne dagen' : `Grunnturnus ${day.turnusType}`)}${Object.entries(SHIFTS).map(([shift, label]) => { const subShift = shift === 'early' ? 'tidleg' : 'seint'; return `<h3 class="subheading">${label} <small>11.00–12.00</small></h3>${day.staffing[shift].map(name => person(name, false, subShift)).join('') || '<p class="muted">Ingen fast bemanning.</p>'}${day.substitutes[subShift].map(name => person(name, true, subShift)).join('')}${manager ? `<div class="staff-footer">${button('add-sub', '+ Set inn vikar', `data-shift="${subShift}"`, 'quiet')}</div>` : ''}`; }).join('')}${teacher && day.staffingCustom ? `<div class="staff-footer">${button('reset-staff', 'Bruk grunnturnus igjen', '', 'quiet')}</div>` : ''}</section>`;
+    return `<section class="card"><div class="card-head"><div><p class="eyebrow">På jobb saman</p><h2>Bemanning</h2></div>${teacher ? button('edit-staff', 'Endre bemanning') : ''}</div>${badge(day.staffingCustom ? 'Tilpassa denne dagen' : `Grunnturnus ${day.turnusType}`)}${Object.entries(SHIFTS).map(([shift, label]) => { const subShift = shift === 'early' ? 'tidleg' : 'seint'; return `<h3 class="subheading">${label} <small>${shiftTimes[shift]}</small></h3>${day.staffing[shift].map(name => person(name, false, subShift)).join('') || '<p class="muted">Ingen fast bemanning.</p>'}${day.substitutes[subShift].map(name => person(name, true, subShift)).join('')}${manager ? `<div class="staff-footer">${button('add-sub', '+ Set inn vikar', `data-shift="${subShift}"`, 'quiet')}</div>` : ''}`; }).join('')}${teacher && day.staffingCustom ? `<div class="staff-footer">${button('reset-staff', 'Bruk grunnturnus igjen', '', 'quiet')}</div>` : ''}</section>`;
   },
   planView() {
     return `<div class="page-heading"><div><p class="eyebrow">Veke for veke</p><h1>${teacher ? 'Planlegging' : 'Planoversikt'}</h1><p>Opne ein dag for å sjå meny, bemanning og oppgåver.</p></div>${teacher ? button('create-week', '+ Opprett veke', '', 'primary') : ''}</div><div class="toolbar">${field('search', 'Søk i planen', this.query, 'search', 'id="plan-search" placeholder="Namn, meny eller dato"')}</div><div id="plan-weeks"></div>`;
@@ -143,10 +145,14 @@ const app = {
     const container = document.querySelector('#plan-weeks'); if (!container) return;
     const query = this.query.toLocaleLowerCase('nn-NO');
     const days = this.data.kalender.filter(day => !query || [day.id, displayDate(day.id, { weekday: 'long', year: 'numeric' }), this.data.menus[day.id]?.dagens, this.data.menus[day.id]?.alternativ, day.staffing.leader, ...day.staffing.early, ...day.staffing.late, ...day.substitutes.tidleg, ...day.substitutes.seint].join(' ').toLocaleLowerCase('nn-NO').includes(query));
-    container.innerHTML = groupWeeks(days).map(([monday, week]) => `<section class="card week"><div class="week-head"><div><h2>Veke ${week[0].veke} <small>· ${esc(displayDate(monday, { year: 'numeric' }))}</small></h2><small>Turnus ${esc(week[0].turnusType)}</small></div>${teacher ? button('delete-week', 'Fjern veke', `data-monday="${monday}"`, 'quiet danger') : ''}</div><div class="day-grid">${week.map(day => button('date', `<strong>${esc(displayDate(day.id, { weekday: 'short', month: 'numeric' }))}</strong><span>${esc(this.data.menus[day.id]?.dagens || 'Meny ikkje sett')}</span><small>${esc(day.staffing.leader || 'Driftsleiar ikkje sett')}</small>${badge(day.status === 'open' ? 'Open' : 'Stengd', day.status === 'closed' ? 'closed' : '')}`, `data-date="${day.id}"`, `day-card ${day.id === this.data.today ? 'today' : ''}`)).join('')}</div></section>`).join('') || '<div class="card empty"><h2>Ingen dagar å vise</h2><p class="muted">Prøv eit anna søk, eller opprett ei ny veke.</p></div>';
+    container.innerHTML = groupWeeks(days).map(([monday, week]) => `<section class="card week"><div class="week-head"><div><h2>Veke ${week[0].veke} <small>· ${esc(displayDate(monday, { year: 'numeric' }))}</small></h2><small>Turnus ${esc(week[0].turnusType)}</small></div>${teacher ? button('delete-week', 'Fjern veke', `data-monday="${monday}"`, 'quiet danger') : ''}</div><div class="day-grid">${week.map(day => this.planDay(day)).join('')}</div></section>`).join('') || '<div class="card empty"><h2>Ingen dagar å vise</h2><p class="muted">Prøv eit anna søk, eller opprett ei ny veke.</p></div>';
+  },
+  planDay(day) {
+    const details = button('date', `<strong>${esc(displayDate(day.id, { weekday: 'short', month: 'numeric' }))}</strong><span>${esc(this.data.menus[day.id]?.dagens || 'Meny ikkje sett')}</span><small>${esc(day.staffing.leader || 'Driftsleiar ikkje sett')}</small>${badge(day.status === 'open' ? 'Open' : 'Stengd', day.status === 'closed' ? 'closed' : '')}`, `data-date="${day.id}"`, `day-card ${day.id === this.data.today ? 'today' : ''}`);
+    return teacher ? `<div class="plan-day-actions">${details}${calendarButton(day)}</div>` : details;
   },
   setupView() {
-    return `<div class="page-heading"><div><p class="eyebrow">Gode rutinar</p><h1>Oppsett</h1><p>Bygg grunnplanen her. Tilpass enkeltdagar under Dagens drift.</p></div></div><div class="setup-links">${button('edit-template', '<strong>Felles rutinar og vekedagsoppgåver</strong><small>Oppgåver for begge vakter, med eigne rutinar for kvar vekedag. Endringar gjeld frå neste dag.</small>')}${button('edit-staff-template', '<strong>Turnus og faste driftsleiarar</strong><small>Bemanning i A-, B- og C-veker og driftsleiar for kvar vekedag. Endringar gjeld framtidige dagar som følgjer grunnturnusen.</small>')}</div><div class="notice" style="margin-top:1.5rem"><strong>Arbeidstid og avkryssing</strong><br>Begge vakter er opne frå 11.00 til 12.00. Tilsette kan krysse av på dagen det gjeld; læraren kan korrigere seinare.</div>`;
+    return `<div class="page-heading"><div><p class="eyebrow">Gode rutinar</p><h1>Oppsett</h1><p>Bygg grunnplanen her. Tilpass enkeltdagar under Dagens drift.</p></div></div><div class="setup-links">${button('edit-template', '<strong>Felles rutinar og vekedagsoppgåver</strong><small>Oppgåver for begge vakter, med eigne rutinar for kvar vekedag. Endringar gjeld frå neste dag.</small>')}${button('edit-staff-template', '<strong>Turnus og faste driftsleiarar</strong><small>Bemanning i A-, B- og C-veker og driftsleiar for kvar vekedag. Endringar gjeld framtidige dagar som følgjer grunnturnusen.</small>')}</div><div class="notice" style="margin-top:1.5rem"><strong>Arbeidstid og avkryssing</strong><br>Tidlegvakt ${shiftTimes.early} og seinvakt ${shiftTimes.late}. Tilsette kan krysse av frå 11.00 til 12.00 på ein open arbeidsdag. Læraren kan korrigere seinare.</div>`;
   },
   updateTimeGate() {
     if (!this.data || this.tab !== 'today') return;
@@ -156,8 +162,8 @@ const app = {
     const message = document.querySelector('#time-gate');
     if (message) message.textContent = allowed ? 'De kan krysse av no. Avkryssinga stengjer klokka 12.00.' : 'Avkryssing er open klokka 11.00–12.00 på ein open arbeidsdag.';
   },
-  openEditor(kind, fields = {}, rows = null, title = '') {
-    this.edit = { kind, fields: clone(fields), rows: rows ? clone(rows) : null, revision: this.data.revision, dateId: this.date, dirty: false, title };
+  openEditor(kind, fields = {}, rows = null, title = '', dateId = this.date) {
+    this.edit = { kind, fields: clone(fields), rows: rows ? clone(rows) : null, revision: this.data.revision, dateId, dirty: false, title };
     this.renderEditor(); dialog.showModal();
   },
   capture() {
@@ -192,7 +198,7 @@ const app = {
       title = edit.kind === 'template' ? 'Felles rutinar og vekedagsoppgåver' : 'Sjekkliste for denne dagen';
       content = `<p class="muted">${edit.kind === 'template' ? `Endringar gjeld frå ${esc(displayDate(this.data.templateEffective))}. Dagens liste, historikken og særskilt tilpassa dagar blir bevarte.` : 'Endre oppgåvene for denne datoen. Avkryssingar blir bevarte når du flyttar oppgåver.'}</p><div class="stack">${edit.rows.map((row, i) => `<div class="task-editor-row" data-row-id="${esc(row.id)}"><label>Oppgåve<input data-col="label" value="${esc(row.label)}" required maxlength="255"></label><label>Vakt<select data-col="shift">${Object.entries(SHIFTS).map(([id, label]) => `<option value="${id}" ${row.shift === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${edit.kind === 'template' ? `<fieldset class="weekday-field"><legend>Når skal oppgåva gjerast?</legend><div class="choices">${WEEKDAYS.map((label, n) => `<label><input type="checkbox" data-col="weekday" value="${n + 1}" ${taskDays(row).includes(n + 1) ? 'checked' : ''}>${label}</label>`).join('')}</div></fieldset>` : ''}<div class="row">${button('move-task', '↑ Opp', `data-index="${i}" data-step="-1" aria-label="Flytt oppgåve ${i + 1} opp" ${i === 0 ? 'disabled' : ''}`)}${button('move-task', '↓ Ned', `data-index="${i}" data-step="1" aria-label="Flytt oppgåve ${i + 1} ned" ${i === edit.rows.length - 1 ? 'disabled' : ''}`)}${button('remove-task', 'Fjern', `data-index="${i}" aria-label="Fjern oppgåve ${i + 1}"`, 'danger')}</div></div>`).join('')}</div>${button('add-task', '+ Legg til oppgåve')}`;
     } else if (edit.kind === 'calendar') {
-      title = 'Endre arbeidsdag';
+      title = `Opne/steng kantina · ${displayDate(edit.dateId, { year: 'numeric' })}`;
       content = `<label>Status<select name="status"><option value="open" ${f.status === 'open' ? 'selected' : ''}>Open kantine</option><option value="closed" ${f.status === 'closed' ? 'selected' : ''}>Stengd kantine</option></select></label>${textarea('note', 'Merknad', f.note, 'maxlength="255"')}<p class="muted">Når dagen er stengd, blir merknaden også vist på den offentlege infoskjermen. Bruk til dømes «Ferie» eller «Planleggingsdag».</p>`;
     } else if (edit.kind === 'week') {
       title = 'Opprett ei veke';
@@ -318,7 +324,11 @@ const app = {
       case 'edit-staff': this.openEditor('staff', { leader: day.staffing.leader, early: day.staffing.early.join('\n'), late: day.staffing.late.join('\n') }); break;
       case 'edit-tasks': this.openEditor('tasks', {}, day.taskRows); break;
       case 'edit-template': this.openEditor('template', {}, this.data.templateRows); break;
-      case 'edit-calendar': this.openEditor('calendar', { status: day.status, note: day.merknad }); break;
+      case 'edit-calendar': {
+        const selected = this.data.kalender.find(d => d.id === target.dataset.date);
+        if (teacher && selected) this.openEditor('calendar', { status: selected.status, note: selected.merknad }, null, '', selected.id);
+        break;
+      }
       case 'create-week': this.openEditor('week', { monday: '', turnus: 'A' }); break;
       case 'add-sub': this.openEditor('sub', { name: '', shift: target.dataset.shift }); break;
       case 'attendance': this.quick({ type: 'attendance', name: target.dataset.name, value: target.dataset.present !== 'true' }); break;
